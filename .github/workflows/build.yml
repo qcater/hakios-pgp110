@@ -22,7 +22,12 @@ jobs:
       - name: 构建内核与 loader
         run: |
           git clone --depth 1 https://github.com/oosexgang/hakios-xnu-kernel kernel
+          git clone --depth 1 https://github.com/theos/sdks theos-sdks
+          mkdir -p "$GITHUB_WORKSPACE/darwin-renoir/build-tools/theos/sdks"
+          cp -r "$GITHUB_WORKSPACE/theos-sdks/iPhoneOS16.5.sdk" \
+            "$GITHUB_WORKSPACE/darwin-renoir/build-tools/theos/sdks/"
           cd kernel
+          export DARWIN_SDK="$GITHUB_WORKSPACE/theos-sdks/iPhoneOS16.5.sdk"
           make phone FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"
 
       - name: 产物
