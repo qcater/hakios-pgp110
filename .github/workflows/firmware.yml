@@ -17,6 +17,17 @@ jobs:
       - name: 取平台文件
         run: git clone --depth 1 https://github.com/qcater/unixnu-pgp110 unixnu
 
+      - name: 取固件工具文件（seed-ext-deps、vendor 归档）
+        run: |
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/nagatoquin33/UniXNU-diting ditingref
+          cd ditingref
+          git sparse-checkout set platform-firmware/vendor platform-firmware/seed-ext-deps.py platform-firmware/dtb-fixups
+          cd ..
+          cp -a ditingref/platform-firmware/vendor unixnu/platform-firmware/
+          cp -a ditingref/platform-firmware/seed-ext-deps.py unixnu/platform-firmware/
+          cp -a ditingref/platform-firmware/dtb-fixups unixnu/platform-firmware/
+
       - name: 克隆 uefi-mondrian
         run: |
           git clone --filter=blob:none https://github.com/Emilelu/uefi-mondrian uefi
