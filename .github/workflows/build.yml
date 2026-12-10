@@ -24,8 +24,9 @@ jobs:
           set -e
           sudo apt-get install -y -qq lld llvm clang || true
           for d in /usr/lib/llvm-*/bin; do
-            [ -d "$d" ] && sudo cp -f "$d"/ld64.lld "$d"/lld-link "$d"/llvm-nm "$d"/llvm-objcopy "$d"/llvm-strip /usr/local/bin/ 2>/dev/null || true
+            [ -d "$d" ] && sudo cp -a "$d"/. /usr/local/bin/ 2>/dev/null || true
           done
+          sudo ln -sf /usr/bin/clang /usr/local/bin/clang || true
           ls -l /usr/local/bin/ld64.lld || { echo "no ld64.lld"; ls /usr/lib/llvm-*/bin | head -50; exit 1; }
 
       - name: 构建内核与 loader
