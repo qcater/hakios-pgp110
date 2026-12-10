@@ -45,7 +45,7 @@ jobs:
           done
 
       - name: 合入 XnupBoot
-        run: bash device/scripts/patch-xnupboot.sh uefi
+        run: bash device/scripts/patch-xnupboot.sh uefi unixnu
 
       - name: 构建固件
         run: bash device/scripts/build-firmware.sh --uefi-dir uefi --device unixnu --out out
