@@ -15,6 +15,7 @@ log "解包 IPSW（rootfs / cryptex / dyld / DeviceTree）"
 darwin/tools/unpack.sh "$IPSW" "$OUT"
 
 log "编译 pacstrip 并处理 dyld 共享缓存"
+mkdir -p "$OUT/dyld-strip"
 cc -O2 -o arch/arm64/tools/pacstrip arch/arm64/tools/pacstrip.c -lcrypto
 arch/arm64/tools/pacstrip cache "$OUT/dyld-strip" "$OUT"/dyld/dyld_shared_cache_arm64e* || true
 python3 darwin/tools/fips26.py "$OUT/dyld-strip" || true
