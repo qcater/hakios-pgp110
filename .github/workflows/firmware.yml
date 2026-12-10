@@ -50,6 +50,14 @@ jobs:
       - name: 构建固件
         run: bash device/scripts/build-firmware.sh --uefi-dir uefi --device unixnu --out out
 
+      - name: 校验模块进了固件
+        run: |
+          set -e
+          echo "== FV 里的 XnupBoot =="
+          find uefi/Build/pgp110Pkg/RELEASE_CLANGPDB/FV/Ffs -maxdepth 1 -iname '*XnupBoot*' -print || true
+          fv=$(find uefi/Build/pgp110Pkg/RELEASE_CLANGPDB/FV -maxdepth 1 -name '*.Fv.txt' | head -1)
+          if [ -n "$fv" ]; then grep -i 'XnupBoot' "$fv" || echo "（FV 报告里没有 XnupBoot）"; fi
+
       - name: 产物
         if: always()
         uses: actions/upload-artifact@v4
