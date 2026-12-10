@@ -44,6 +44,7 @@ jobs:
           cd kernel
           export DARWIN_SDK="$GITHUB_WORKSPACE/theos-sdks/iPhoneOS16.5.sdk"
           export XNU_CLANG_DIR=/usr/local/bin
+          make loader FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"
           make phone FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"
 
       - name: 失败日志
