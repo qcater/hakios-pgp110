@@ -39,13 +39,23 @@ UefiMain (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  PAYLOAD_HEADER  *Header = (PAYLOAD_HEADER *)(UINTN)PAYLOAD_BASE;
-  UINT8           *P, *End;
-  CHAR8            Name[17];
+  STATIC CONST UINT64  Candidates[] = { PAYLOAD_BASE, 0xA7700000ULL, 0xA7400000ULL };
+  PAYLOAD_HEADER       *Header = NULL;
+  UINT8                *P, *End;
+  CHAR8                 Name[17];
+  UINTN                 I;
 
-  DEBUG ((DEBUG_ERROR, "XnupBoot: payload magic %08x at %lx\n", Header->Magic, (UINT64)PAYLOAD_BASE));
-  if (Header->Magic != PAYLOAD_MAGIC) {
-    DEBUG ((DEBUG_ERROR, "XnupBoot: no XNUP payload here\n"));
+  // 不同固件把 payload 放在不同地址：逐个看，取魔数对得上的那个
+  for (I = 0; I < ARRAY_SIZE (Candidates); I++) {
+    PAYLOAD_HEADER  *H = (PAYLOAD_HEADER *)(UINTN)Candidates[I];
+    DEBUG ((DEBUG_ERROR, "XnupBoot: magic %08x at %lx\n", H->Magic, Candidates[I]));
+    if (H->Magic == PAYLOAD_MAGIC) {
+      Header = H;
+      break;
+    }
+  }
+  if (Header == NULL) {
+    DEBUG ((DEBUG_ERROR, "XnupBoot: no XNUP payload found\n"));
     return EFI_NOT_FOUND;
   }
   if (Header->Size > PAYLOAD_MAX - sizeof (*Header)) {
