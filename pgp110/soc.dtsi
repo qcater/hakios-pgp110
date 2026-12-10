@@ -104,8 +104,8 @@
 
 	// What the loader (arch/arm64/boot/) tells the kernel of the machine, for boards with a loader { } section.
 	platform {
-		// io-base = <0x00400000>;      // TO FILL IN for loader { }: one window over the SoC's peripherals, never 0
-		// io-size = <0x3fc00000>;      // (these two are what the Snapdragon 7-series ports use)
+		io-base = <0x00400000>;      // TO FILL IN for loader { }: one window over the SoC's peripherals, never 0
+		io-size = <0x3fc00000>;      // (these two are what the Snapdragon 7-series ports use)
 		psci = "smc";                   // the psci node's method: "smc" or "hvc"
 		gic-dist = <0x17100000>;        // the arm,gic-v3 node's reg: its first entry
 		gic-redist = <0x17180000>;      // ... its second

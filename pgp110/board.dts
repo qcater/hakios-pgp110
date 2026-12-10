@@ -11,6 +11,13 @@
 	// (Documentation/porting.md goes through them in the order to try).
 	features = <>;
 
+	// 启动器需要的帧缓冲：取本机 cont_splash_region 基址（0xb8000000）
+	// TODO: 第一次启动后用 loader 打印的 "display W x H at ..." 核对
+	loader {
+		fb-base = <0xb8000000>;
+	};
+
+
 	// The panel: qcom,mdss_dsi_oplus_boe_rm692e5_1080_2412_dsc_cmd ("boe rm692e5 dsc cmd mode panel")
 	backlight {
 		type = "soft";   // TODO: DCS 背光需要 dispcc 的 gdscr/cbcr 偏移
