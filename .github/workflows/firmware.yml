@@ -58,6 +58,13 @@ jobs:
           fv=$(find uefi/Build/pgp110Pkg/RELEASE_CLANGPDB/FV -maxdepth 1 -name '*.Fv.txt' | head -1)
           if [ -n "$fv" ]; then grep -i 'XnupBoot' "$fv" || echo "（FV 报告里没有 XnupBoot）"; fi
 
+      - name: 校验固件用的是本机设备树
+        run: |
+          set -e
+          got=$(sha256sum uefi/Resources/DTBs/pgp110.dtb | cut -d' ' -f1)
+          echo "dtb sha256: $got"
+          [ "$got" = "aa47143f84e5a0bccd88df628282c7fdbe5195c698802aad67a74de00362c527" ] || { echo "设备树不是 PGP110 真机的那份！"; exit 1; }
+
       - name: 产物
         if: always()
         uses: actions/upload-artifact@v4
