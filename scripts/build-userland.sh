@@ -25,7 +25,7 @@ log "注入 HakiOS 的用户态库（arm64e）"
 ( cd darwin/userland && ./inj26.sh )
 
 log "构建 root 镜像与 launchd 作业"
-( cd darwin/userland && ./root26-darwin.sh )
+( cd darwin/userland && bash ./root26-darwin.sh )
 
 log "构建 system 镜像"
 LAUNCHDAEMONS="$OUT/jobs26" WORK="$OUT/image-tree-prune" \
