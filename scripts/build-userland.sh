@@ -8,6 +8,7 @@ HERE=$(pwd)
 OUT=${OUT:-$HERE/darwin26}
 export DARWIN_SDK=${DARWIN_SDK:-}
 export KERNEL_ROOT=$HERE
+export IOS="$OUT"
 
 log() { echo "==> $*"; }
 
