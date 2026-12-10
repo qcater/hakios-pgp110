@@ -17,6 +17,13 @@
 		fb-base = <0xb8000000>;
 	};
 
+	// UEFI 固件在内存里的位置（沿用同 SoC 的 diting 配置，待真机验证）
+	uefi {
+		fd-base = <0xA7400000>;
+		fd-size = <0x300000>;
+		header-version = <2>;   // 原厂是 v4；HakiOS 打包器目前只支持 0-2
+	};
+
 
 	// The panel: qcom,mdss_dsi_oplus_boe_rm692e5_1080_2412_dsc_cmd ("boe rm692e5 dsc cmd mode panel")
 	backlight {
