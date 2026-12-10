@@ -17,7 +17,7 @@ jobs:
       - name: 依赖
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm device-tree-compiler python3 bc bison flex libssl-dev libelf-dev uuid-dev libbsd-dev
+          sudo apt-get install -y -qq clang lld llvm device-tree-compiler python3 bc bison flex libssl-dev libelf-dev uuid-dev libbsd-dev lzfse liblzfse1
 
       - name: LLVM 20 工具链
         run: |
