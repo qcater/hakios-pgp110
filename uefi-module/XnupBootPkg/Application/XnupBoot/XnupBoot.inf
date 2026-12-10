@@ -1,0 +1,26 @@
+## @file
+# Reads the XNUP payload at 0xF0000000 and starts its loader.efi entry.
+##
+[Defines]
+  INF_VERSION    = 0x00010019
+  BASE_NAME      = XnupBoot
+  FILE_GUID      = 4A7D1C33-8F62-4B0E-A5D9-2C7E6F1B903D
+  MODULE_TYPE    = UEFI_APPLICATION
+  VERSION_STRING = 0.1
+  ENTRY_POINT    = UefiMain
+
+[Sources]
+  XnupBoot.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  BaseMemoryLib
+  PrintLib
+  DebugLib
+
+[Protocols]
+  gEfiLoadedImageProtocolGuid

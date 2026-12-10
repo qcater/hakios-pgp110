@@ -1,0 +1,96 @@
+/** @file
+  Start the HakiOS loader from the XNUP payload the boot shim placed in RAM.
+
+  loader.efi reads the payload at PAYLOAD_BASE (0xF0000000, see
+  arch/arm64/boot/src/conventions.h). This application parses the same
+  container, finds the entry named "loader.efi", and starts it.
+**/
+#include <Uefi.h>
+#include <Library/UefiBootServicesTableLib.h>
+#include <Library/BaseMemoryLib.h>
+#include <Library/PrintLib.h>
+#include <Library/DebugLib.h>
+#include <Protocol/LoadedImage.h>
+
+#define PAYLOAD_BASE     0xF0000000ULL
+#define PAYLOAD_MAGIC    0x50554E58u   /* "XNUP" */
+#define PAYLOAD_MAX      0x04000000u
+
+typedef struct { UINT32 Magic; UINT32 Size; } PAYLOAD_HEADER;
+typedef struct { CHAR8 Name[16]; UINT32 Size; UINT32 Reserved; } PAYLOAD_ENTRY;
+
+STATIC BOOLEAN
+NameIs (
+  IN CONST CHAR8  *Name,
+  IN CONST CHAR8  *Want
+  )
+{
+  UINTN A = 0, B = 0;
+
+  while (A < 16 && Name[A] != 0) A++;
+  while (Want[B] != 0) B++;
+  return (BOOLEAN)(A == B && CompareMem (Name, Want, A) == 0);
+}
+
+EFI_STATUS
+EFIAPI
+UefiMain (
+  IN EFI_HANDLE        ImageHandle,
+  IN EFI_SYSTEM_TABLE  *SystemTable
+  )
+{
+  PAYLOAD_HEADER  *Header = (PAYLOAD_HEADER *)(UINTN)PAYLOAD_BASE;
+  UINT8           *P, *End;
+  CHAR8            Name[17];
+
+  DEBUG ((DEBUG_ERROR, "XnupBoot: payload magic %08x at %lx\n", Header->Magic, (UINT64)PAYLOAD_BASE));
+  if (Header->Magic != PAYLOAD_MAGIC) {
+    DEBUG ((DEBUG_ERROR, "XnupBoot: no XNUP payload here\n"));
+    return EFI_NOT_FOUND;
+  }
+  if (Header->Size > PAYLOAD_MAX - sizeof (*Header)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  P   = (UINT8 *)(Header + 1);
+  End = P + Header->Size;
+  while (P + sizeof (PAYLOAD_ENTRY) <= End) {
+    PAYLOAD_ENTRY  *Entry = (PAYLOAD_ENTRY *)P;
+    UINT8          *Data  = P + sizeof (*Entry);
+
+    if (Entry->Name[0] == 0) {
+      break;
+    }
+    if ((UINT64)Entry->Size > (UINT64)(End - Data)) {
+      return EFI_INVALID_PARAMETER;
+    }
+    CopyMem (Name, Entry->Name, 16);
+    Name[16] = 0;
+    DEBUG ((DEBUG_ERROR, "XnupBoot: entry '%a' size %x\n", Name, Entry->Size));
+    if (NameIs (Entry->Name, "loader.efi")) {
+      VOID        *Buffer;
+      EFI_HANDLE  Loaded = NULL;
+      EFI_STATUS  Status;
+
+      Buffer = AllocatePool (Entry->Size);
+      if (Buffer == NULL) {
+        return EFI_OUT_OF_RESOURCES;
+      }
+      CopyMem (Buffer, Data, Entry->Size);
+      Status = gBS->LoadImage (FALSE, ImageHandle, NULL, Buffer, Entry->Size, &Loaded);
+      DEBUG ((DEBUG_ERROR, "XnupBoot: LoadImage %r\n", Status));
+      if (EFI_ERROR (Status)) {
+        FreePool (Buffer);
+        return Status;
+      }
+      Status = gBS->StartImage (Loaded, NULL, NULL);
+      DEBUG ((DEBUG_ERROR, "XnupBoot: loader returned %r\n", Status));
+      return Status;
+    }
+    P = Data + Entry->Size;
+    P += (16 - ((UINTN)P % 16)) % 16;
+  }
+
+  DEBUG ((DEBUG_ERROR, "XnupBoot: no loader.efi entry\n"));
+  return EFI_NOT_FOUND;
+}

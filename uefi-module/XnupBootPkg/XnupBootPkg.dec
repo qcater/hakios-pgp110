@@ -1,0 +1,8 @@
+## @file
+# XnupBoot: starts the HakiOS loader from the XNUP payload.
+##
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME      = XnupBootPkg
+  PACKAGE_GUID      = 7C1E52A4-3B8F-4E7D-9A21-5D6B0C4F8E13
+  PACKAGE_VERSION   = 0.1

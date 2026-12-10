@@ -1,0 +1,49 @@
+name: build-firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/**', 'uefi-module/**', '.github/workflows/firmware.yml']
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: device }
+
+      - name: 取平台文件
+        run: git clone --depth 1 https://github.com/qcater/unixnu-pgp110 unixnu
+
+      - name: 克隆 uefi-mondrian
+        run: |
+          git clone --filter=blob:none https://github.com/Emilelu/uefi-mondrian uefi
+          cd uefi
+          git checkout e06211de59325bbd086c312324bdbf40e21d1045
+          git submodule update --init --depth 1 Binaries Common/Mu Common/Mu_OEM_Sample Mu_Basecore Silicium-ACPI
+          git -C Mu_Basecore submodule update --init --depth 1 --recursive
+
+      - name: 依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential uuid-dev iasl nasm python3-venv mono-complete llvm lld
+          for t in llvm-objcopy llvm-objdump llvm-readelf clang clang++; do
+            command -v "$t" >/dev/null || { src=$(ls /usr/bin/$t-* 2>/dev/null | sort -V | tail -1); [ -n "$src" ] && sudo ln -sf "$src" "/usr/local/bin/$t"; }
+          done
+
+      - name: 合入 XnupBoot
+        run: bash device/scripts/patch-xnupboot.sh uefi
+
+      - name: 构建固件
+        run: bash device/scripts/build-firmware.sh --uefi-dir uefi --device unixnu --out out
+
+      - name: 产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pgp110-firmware
+          path: out
+          if-no-files-found: warn
+          retention-days: 14
