@@ -48,6 +48,17 @@ jobs:
           make loader DEVICE=pgp110 -j"$(nproc)"
           make phone FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"
 
+      - name: 取 iPhone 身份并个性化 payload
+        run: |
+          set -e
+          cd kernel
+          python3 "$GITHUB_WORKSPACE/device/tools/fetch-devicetree.py" \
+            --ipsw "https://updates.cdn-apple.com/2026SpringFCS/fullrestores/140-25812/09FF5085-9C4C-4DED-ACB2-0B0A07B46705/iPhone17,1_26.5.2_23F84_Restore.ipsw" \
+            --out "$GITHUB_WORKSPACE/DeviceTree.im4p"
+          python3 tools/image.py personalize build/images/pgp110/pgp110.payload \
+            --identity "$GITHUB_WORKSPACE/DeviceTree.im4p" \
+            -o build/images/pgp110/pgp110-personalized.payload
+
       - name: 失败日志
         if: failure()
         run: |
