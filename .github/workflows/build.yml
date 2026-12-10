@@ -44,6 +44,8 @@ jobs:
           cd kernel
           export DARWIN_SDK="$GITHUB_WORKSPACE/theos-sdks/iPhoneOS16.5.sdk"
           export XNU_CLANG_DIR=/usr/local/bin
+          # payload 跟在 FD 后面：内核解压到 0x10008000，shim 112B + FD 0x300000
+          export LOADER_CFLAGS="-DPAYLOAD_BASE=0x13008070ULL -DPAYLOAD_MAX_SIZE=0x04000000ULL"
           python3 tools/device.py add pgp110 --from "$GITHUB_WORKSPACE/device"
           make loader DEVICE=pgp110 -j"$(nproc)"
           make phone FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"

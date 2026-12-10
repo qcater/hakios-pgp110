@@ -58,7 +58,7 @@ UefiMain (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  STATIC CONST UINT64  Candidates[] = { PAYLOAD_BASE, 0xA7700000ULL, 0xA7400000ULL };
+  STATIC CONST UINT64  Candidates[] = { PAYLOAD_BASE, 0x13008070ULL, 0xF0000000ULL, 0xA7700000ULL };
   PAYLOAD_HEADER       *Header = NULL;
   UINT8                *P, *End;
   CHAR8                 Name[17];
