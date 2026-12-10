@@ -19,6 +19,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang lld llvm device-tree-compiler python3 bc bison flex libssl-dev libelf-dev
 
+      - name: Mach-O 链接器
+        run: |
+          set -e
+          sudo apt-get install -y -qq lld llvm clang || true
+          for d in /usr/lib/llvm-*/bin; do
+            [ -d "$d" ] && sudo cp -f "$d"/ld64.lld "$d"/lld-link "$d"/llvm-nm "$d"/llvm-objcopy "$d"/llvm-strip /usr/local/bin/ 2>/dev/null || true
+          done
+          ls -l /usr/local/bin/ld64.lld || { echo "no ld64.lld"; ls /usr/lib/llvm-*/bin | head -50; exit 1; }
+
       - name: 构建内核与 loader
         run: |
           git clone --depth 1 https://github.com/oosexgang/hakios-xnu-kernel kernel
@@ -28,6 +37,7 @@ jobs:
             "$GITHUB_WORKSPACE/darwin-renoir/build-tools/theos/sdks/"
           cd kernel
           export DARWIN_SDK="$GITHUB_WORKSPACE/theos-sdks/iPhoneOS16.5.sdk"
+          export XNU_CLANG_DIR=/usr/local/bin
           make phone FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"
 
       - name: 产物
