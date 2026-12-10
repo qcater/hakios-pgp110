@@ -1,0 +1,52 @@
+name: build-userland
+
+on:
+  workflow_dispatch:
+
+jobs:
+  userland:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: device }
+
+      - name: 腾磁盘
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache /usr/local/lib/android /opt/ghc || true
+          df -h /
+
+      - name: 依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm p7zip-full unzip ccache \
+            libssl-dev liblzfse-dev lzfse uuid-dev python3-venv
+          df -h /
+
+      - name: 克隆内核
+        run: git clone --depth 1 https://github.com/oosexgang/hakios-xnu-kernel kernel
+
+      - name: 装 ipsw 工具
+        run: |
+          curl -fsSL --retry 5 -o /tmp/ipsw.tgz \
+            https://github.com/blacktop/ipsw/releases/download/v3.1.761/ipsw_3.1.761_linux_amd64.tar.gz
+          sudo tar xzf /tmp/ipsw.tgz -C /usr/local/bin ipsw
+          ipsw version
+
+      - name: 下载 IPSW
+        run: |
+          curl -fsSL --retry 5 -C - -o /tmp/iphone.ipsw \
+            "https://updates.cdn-apple.com/2026SpringFCS/fullrestores/140-25812/09FF5085-9C4C-4DED-ACB2-0B0A07B46705/iPhone17,1_26.5.2_23F84_Restore.ipsw"
+          ls -lh /tmp/iphone.ipsw; df -h /
+
+      - name: 构建用户态镜像
+        run: |
+          cd kernel
+          IPSW=/tmp/iphone.ipsw OUT="$PWD/darwin26" bash "$GITHUB_WORKSPACE/device/scripts/build-userland.sh"
+
+      - name: 产物清单
+        if: always()
+        run: |
+          cd kernel
+          du -sh darwin26/* 2>/dev/null | sort -h | tail -15 || true
+          sha256sum darwin26/*.apfs 2>/dev/null || true
