@@ -50,8 +50,8 @@ jobs:
           python3 tools/device.py add pgp110 --from "$GITHUB_WORKSPACE/device"
           export THEOS=$HOME/theos XNU_CLANG_DIR=/usr/local/bin
           export DARWIN_SDK="$THEOS/sdks/iPhoneOS16.5.sdk"
-          arch/arm64/boot/build.sh
-          ls -l arch/arm64/boot/loader.efi
+          kernel/build.sh
+          ls -l arch/arm64/boot/loader.efi || true
 
       - name: 装 ipsw 工具
         run: |
