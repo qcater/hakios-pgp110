@@ -41,6 +41,10 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos -o /tmp/install-theos
           bash /tmp/install-theos < /dev/null || true
           ls "$THEOS" || { echo "theos 没装上"; exit 1; }
+          git clone --depth 1 https://github.com/theos/sdks /tmp/sdks
+          mkdir -p "$THEOS/sdks"
+          cp -r /tmp/sdks/iPhoneOS16.5.sdk "$THEOS/sdks/"
+          ls "$THEOS/sdks/iPhoneOS16.5.sdk" | head -3
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: 构建内核（生成 xnu-clang）
