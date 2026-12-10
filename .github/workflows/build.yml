@@ -41,6 +41,13 @@ jobs:
           export XNU_CLANG_DIR=/usr/local/bin
           make phone FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"
 
+      - name: 失败日志
+        if: failure()
+        run: |
+          for f in $(find "$GITHUB_WORKSPACE" -maxdepth 3 -name '*.log' 2>/dev/null); do
+            echo "===== $f"; tail -80 "$f"; done
+          find "$GITHUB_WORKSPACE" -maxdepth 4 -name 'exporthdrs.log' -exec sh -c 'echo "===== $1"; tail -100 "$1"' _ {} \;
+
       - name: 产物
         if: always()
         uses: actions/upload-artifact@v4
