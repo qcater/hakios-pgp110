@@ -47,12 +47,12 @@ jobs:
         run: |
           set -e
           set -x
-          cd kernel
-          python3 tools/device.py add pgp110 --from "$GITHUB_WORKSPACE/device"
+          cd "$GITHUB_WORKSPACE/kernel"
+          python3 kernel/tools/device.py add pgp110 --from "$GITHUB_WORKSPACE/device"
           export THEOS=$HOME/theos XNU_CLANG_DIR=/usr/local/bin
           export DARWIN_SDK="$THEOS/sdks/iPhoneOS16.5.sdk"
-          ./build.sh
-          ls -l host/xnu-clang ../xnu-12377-hakios-deps/host/bin/xnu-clang || true
+          bash kernel/build.sh
+          ls -l kernel/host/xnu-clang ../xnu-12377-hakios-deps/host/bin/xnu-clang || true
 
       - name: 装 ipsw 工具
         run: |
