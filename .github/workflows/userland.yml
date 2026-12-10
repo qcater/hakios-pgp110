@@ -46,12 +46,13 @@ jobs:
       - name: 构建内核（生成 xnu-clang）
         run: |
           set -e
+          set -x
           cd kernel
           python3 tools/device.py add pgp110 --from "$GITHUB_WORKSPACE/device"
           export THEOS=$HOME/theos XNU_CLANG_DIR=/usr/local/bin
           export DARWIN_SDK="$THEOS/sdks/iPhoneOS16.5.sdk"
-          kernel/build.sh
-          ls -l arch/arm64/boot/loader.efi || true
+          ./build.sh
+          ls -l host/xnu-clang ../xnu-12377-hakios-deps/host/bin/xnu-clang || true
 
       - name: 装 ipsw 工具
         run: |
