@@ -26,7 +26,7 @@ jobs:
           chmod +x /tmp/llvm.sh
           sudo /tmp/llvm.sh 20
           sudo apt-get install -y -qq clang-20 lld-20 llvm-20
-          for t in clang clang++ ld.lld ld64.lld lld-link llvm-nm llvm-objcopy llvm-strip llvm-otool llvm-ar llvm-ranlib llvm-objdump; do
+          for t in clang clang++ ld.lld ld64.lld lld-link llvm-nm llvm-objcopy llvm-strip llvm-otool llvm-ar llvm-ranlib llvm-objdump llvm-lipo llvm-install-name-tool; do
             [ -e "/usr/lib/llvm-20/bin/$t" ] && sudo ln -sf "/usr/lib/llvm-20/bin/$t" "/usr/local/bin/$t"
           done
           clang --version | head -1
