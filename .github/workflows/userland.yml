@@ -26,6 +26,33 @@ jobs:
       - name: 克隆内核
         run: git clone --depth 1 https://github.com/oosexgang/hakios-xnu-kernel kernel
 
+      - name: LLVM 20
+        run: |
+          set -e
+          wget -q https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
+          chmod +x /tmp/llvm.sh
+          sudo /tmp/llvm.sh 20
+          for f in /usr/lib/llvm-20/bin/*; do b=$(basename "$f"); [ -e "/usr/local/bin/$b" ] || sudo ln -sf "$f" "/usr/local/bin/$b"; done
+
+      - name: 安装 theos（ld64 / ldid / SDK）
+        run: |
+          set -e
+          export THEOS=$HOME/theos
+          curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos -o /tmp/install-theos
+          bash /tmp/install-theos < /dev/null || true
+          ls "$THEOS" || { echo "theos 没装上"; exit 1; }
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: 构建内核（生成 xnu-clang）
+        run: |
+          set -e
+          cd kernel
+          python3 tools/device.py add pgp110 --from "$GITHUB_WORKSPACE/device"
+          export THEOS=$HOME/theos XNU_CLANG_DIR=/usr/local/bin
+          export DARWIN_SDK="$THEOS/sdks/iPhoneOS16.5.sdk"
+          arch/arm64/boot/build.sh
+          ls -l arch/arm64/boot/loader.efi
+
       - name: 装 ipsw 工具
         run: |
           curl -fsSL --retry 5 -o /tmp/ipsw.tgz \
@@ -42,6 +69,8 @@ jobs:
       - name: 构建用户态镜像
         run: |
           cd kernel
+          export THEOS=$HOME/theos XNU_CLANG_DIR=/usr/local/bin
+          export DARWIN_SDK="$THEOS/sdks/iPhoneOS16.5.sdk"
           IPSW=/tmp/iphone.ipsw OUT="$PWD/darwin26" bash "$GITHUB_WORKSPACE/device/scripts/build-userland.sh"
 
       - name: 产物清单
