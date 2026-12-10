@@ -19,15 +19,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang lld llvm device-tree-compiler python3 bc bison flex libssl-dev libelf-dev uuid-dev libbsd-dev
 
-      - name: Mach-O 链接器
+      - name: LLVM 20 工具链
         run: |
           set -e
-          sudo apt-get install -y -qq lld llvm clang || true
-          for d in /usr/lib/llvm-*/bin; do
-            [ -d "$d" ] && sudo cp -a "$d"/. /usr/local/bin/ 2>/dev/null || true
+          wget -q https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
+          chmod +x /tmp/llvm.sh
+          sudo /tmp/llvm.sh 20
+          sudo apt-get install -y -qq clang-20 lld-20 llvm-20
+          for t in clang clang++ ld.lld ld64.lld lld-link llvm-nm llvm-objcopy llvm-strip llvm-otool llvm-ar llvm-ranlib llvm-objdump; do
+            [ -e "/usr/lib/llvm-20/bin/$t" ] && sudo ln -sf "/usr/lib/llvm-20/bin/$t" "/usr/local/bin/$t"
           done
-          sudo ln -sf /usr/bin/clang /usr/local/bin/clang || true
-          ls -l /usr/local/bin/ld64.lld || { echo "no ld64.lld"; ls /usr/lib/llvm-*/bin | head -50; exit 1; }
+          clang --version | head -1
+          ld64.lld --version | head -1
 
       - name: 构建内核与 loader
         run: |
