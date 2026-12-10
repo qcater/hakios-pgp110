@@ -46,7 +46,7 @@ jobs:
           export XNU_CLANG_DIR=/usr/local/bin
           python3 tools/device.py add pgp110 --from "$GITHUB_WORKSPACE/device"
           make loader DEVICE=pgp110 -j"$(nproc)"
-          make phone DEVICE=pgp110 -j"$(nproc)"
+          make phone FROM="$GITHUB_WORKSPACE/device" DEVICE=pgp110 -j"$(nproc)"
 
       - name: 失败日志
         if: failure()
