@@ -21,3 +21,18 @@
 | boot.img | ⛔ 缺 `firmware/pgp110/uefi/`，见 FIRMWARE.md |
 
 工具：`tools/fetch-devicetree.py` 用 HTTP Range 从 IPSW 里只取 DeviceTree，避免下载 10 GB。
+
+## 用户态镜像（2026-12-11）
+
+CI `build-userland` 从 iPhone17,1 的 iOS 26.5.2 (23F84) IPSW 构建：
+
+| 文件 | 大小 | sha256 |
+|---|---|---|
+| `root26-darwin.apfs` | 1024 blocks（4 MB 引导卷） | `3899c93646a81a29d24327a2de18e6be19a65496a62c05882430fdce7f357f46` |
+| `system26-prune.apfs` | 1,047,835 blocks（4.0 GiB） | `e24ca5c12617f581f7c3eb15d772e1dfc216576760fe0c3695dade7d404804ac` |
+| `flashboot.apfs` | 1024 blocks | `2f2a6457ed645ffad1838c8badeb33d2dc2d902e6bc1c70054f22d1f95edb547` |
+
+`system26-prune.apfs` 含 59,530 个文件、571 个 launchd 作业、31 个 launch angels，
+2,928 个 arm64e Mach-O 已经过 pacstrip。
+
+已知缺口：镜像里没有 GPU/Wi-Fi 固件（构建日志：`NO FIRMWARE in this image (board: pgp110)`）。
