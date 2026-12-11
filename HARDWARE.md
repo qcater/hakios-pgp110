@@ -45,3 +45,53 @@ xo-clk-gpio   = <&tlmm 0xcc 0>
 
 采集脚本：`scripts/collect-firmware.sh`（在手机上以 root 运行）。
 打包进根镜像的路径：`firmware/pgp110/fw/`（HakiOS `root26-darwin.sh` 约定）。
+
+## 触摸参数（从 live.dts 提取，2026-12-11）
+
+SPI 引擎 `spi@990000`（GENI）：
+
+```
+reg            = <0x990000 0x4000>
+interrupts     = <0 0x25d 4>
+clock-names    = "se-clk", "m-ahb", "s-ahb"
+clocks         = <&gcc 0x5e>, <&gcc 0x86>, <&gcc 0x87>
+spi-max-frequency = 0x2faf080 (50 MHz)
+```
+
+Synaptics S3910 节点（`synaptics_tcm@0`，`compatible = "synaptics-s3910"`）：
+
+| 项 | 值 |
+|---|---|
+| IRQ GPIO | `0x15`（21），flags `0x2008` |
+| RESET GPIO | `0x14`（20） |
+| enable1v8 GPIO | `0x61`（97） |
+| vdd_2v8 供电 | phandle `0x2fd` |
+| vcc_1v8 供电 | phandle `0x31a` |
+| 显示坐标 | `0x438 × 0x96c`（1080 × 2412） |
+| 面板坐标 | `0x21c0 × 0x4b60` |
+
+### board.dts 里将来的 touch { } 草稿
+
+```dts
+touch {
+    serial-engine = <0x00990000>;
+    // clocks / vote-register / votes：需要 tools/qupclocks.py 配合厂商 gcc-sm8450.c 生成
+    bus-pins = <MISO MOSI CLK CS>;   // 来自 pinctrl phandle 0x58d/0x58e
+    interrupt = <21>;
+    reset = <20>;
+    coordinates = <1080 2412>;
+};
+```
+
+### 固件
+
+`/odm/firmware/tp` 已采集到（在 `fw-pgp110` 私有仓库）：
+
+- `FW_S3910_BOE*.img`（BOE 面板，本机用的就是 BOE）
+- `LIMIT_S3910_BOE*.img`
+- `LIB_S3910_BOE_HBP.so`
+
+### 依赖顺序
+
+触摸要能用，必须先有显示：没有画面就看不到点按位置。所以顺序是
+显示（RM692E5 初始化 + 帧缓冲）→ 触摸驱动（TCM2 over SPI）→ 校准。
