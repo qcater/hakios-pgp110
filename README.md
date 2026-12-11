@@ -51,3 +51,15 @@ CI `build-userland` 从 iPhone17,1 的 iOS 26.5.2 (23F84) IPSW 构建：
 
 三片拼起来正好 4,291,932,160 字节，与构建日志里的 system 镜像大小一致。
 拼接与校验步骤见 USERLAND.md。
+
+## 同机型的并行移植
+
+`Shuaige77791/taro-xnu`（HakiOS fork，分支 `gpu/a730-l1`）也针对 PGP110/SM8475 "Cape"：
+
+- 设备包在 `devices/pgp110/`，只有 `device.conf` + `configs/`，**没有 board.dts**
+- 自述状态：GPU `partial`（A730 M2 上电、GMU 时钟、GMU 常开计数器探针），
+  display / touch / storage / wifi / audio / battery 全部 `missing`
+- 配置里开了 `CONFIG_HAKIOS_ADRENO7`、`CONFIG_HAKIOS_UFS`、`CONFIG_GPU`，其余全关
+- 备注提到部分零售机 `getprop` 返回 `PLK110`，实际硬件仍是 PGP110（Adreno 730，chipid 0x07030002）
+
+它的触摸与 Wi-Fi 同样没做，没有可直接复用的驱动代码；价值在于确认了 SoC/GPU 标识。
