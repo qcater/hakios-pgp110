@@ -25,6 +25,37 @@ CMD_GET_APPLICATION_INFO 0x20
 | 坐标 | 1080 × 2412 |
 | 固件 | `FW_S3910_BOE.img`（已随根镜像进入设备） |
 
+## TCM2 帧格式（已从官方 Linux 驱动确认）
+
+主机 → 芯片（命令）：
+
+```
+buf[0]     = 命令码（CMD_*）
+buf[1..2]  = 载荷长度，小端
+buf[3..]   = 载荷
+```
+
+芯片 → 主机（消息）：
+
+```
+buf[0]     = 0xA5   (MESSAGE_MARKER)
+buf[1]     = 报告/状态码（REPORT_TOUCH = 0x11）
+buf[2..3]  = 载荷长度，小端
+buf[4..]   = 载荷
+buf[末]    = 0x5A   (MESSAGE_PADDING)
+```
+
+初始化顺序：
+
+1. `CMD_IDENTIFY (0x02)` 确认芯片
+2. `CMD_GET_APPLICATION_INFO (0x20)` 版本
+3. `CMD_GET_TOUCH_REPORT_CONFIG (0x25)` 取报告布局
+4. `CMD_ENABLE_REPORT (0x05)` 打开 0x11 报告
+
+**触摸报告是配置驱动的**：0x25 返回的是一段字节码（`TOUCH_OBJECT_N_X_POSITION` 等），
+解析器要按它逐位取字段。官方 `synaptics_tcm_touch.c` 的 `touch_parse_report()`
+是这个解析器的参考实现（约 300 行）。
+
 ## 还缺的关键细节
 
 **TCM2 的 SPI 消息帧格式**。头 4 字节的具体排布（marker、长度、命令码各占哪几位）
