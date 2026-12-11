@@ -78,6 +78,17 @@ jobs:
           export DARWIN_SDK="$THEOS/sdks/iPhoneOS16.5.sdk"
           IPSW=/tmp/iphone.ipsw OUT="$PWD/darwin26" bash "$GITHUB_WORKSPACE/device/scripts/build-userland.sh"
 
+      - name: 上传镜像
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: userland-images
+          path: |
+            kernel/darwin26/root26-darwin.apfs
+            kernel/darwin26/system26-prune.apfs
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: 产物清单
         if: always()
         run: |
