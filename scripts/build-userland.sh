@@ -27,9 +27,8 @@ log "注入 HakiOS 的用户态库（arm64e）"
 log "构建 root 镜像与 launchd 作业"
 ( cd darwin/userland && bash ./root26-darwin.sh )
 
-log "裁掉大字号 emoji 字体（system 镜像要压到 4 GiB 以下）"
-rm -f "$OUT"/image-tree-prune/System/Library/Fonts/CoreAddition/AppleColorEmoji-96px.ttc \
-      "$OUT"/image-tree-prune/System/Library/Fonts/CoreAddition/AppleColorEmoji-64px.ttc 2>/dev/null || true
+log "只保留 40/64px 的 emoji 字号（system 镜像要压到 4 GiB 以下）"
+sed -i "s/'40,64,96'/'40,64'/" userland/tools/font_trim.py
 
 log "构建 system 镜像"
 LAUNCHDAEMONS="$OUT/jobs26" WORK="$OUT/image-tree-prune" \
