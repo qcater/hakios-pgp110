@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'board.dts'
+      - 'soc.dtsi'
+      - 'configs/**'
+      - 'scripts/**'
+      - '.github/workflows/build.yml'
 
 jobs:
   build:
