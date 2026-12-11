@@ -78,3 +78,21 @@ buf[末]    = 0x5A   (MESSAGE_PADDING)
 ## 依赖
 
 显示必须先工作：没有画面无法验证坐标与手势。
+
+## 接线清单（照 goodix.c 搬）
+
+| 需要的东西 | 在哪 | 怎么用 |
+|---|---|---|
+| SPI 引擎初始化 | `drivers/board/geni_spi.h` 的 `geni_spi_init(hz)` | `#define GENI_SPI_NAME "synaptics"` 后 include，`synaptics.c` 的 `geni_spi_init` 调用它 |
+| 一次传输 | 同文件 `geni_transfer(tx, rx, len)` | `tcm_cmd()` / `tcm_read()` 里的 `geni_spi_xfer` 换成它 |
+| 时钟开启 | `goodix.c` 的 `clocks_on()`（约 241 行） | 整段复制，把 `printf("goodix: ...")` 改成 `synaptics:` |
+| 上电与复位 | `goodix.c` 的 `power_on()`（约 1266 行） | 保留 GPIO 拉低/拉高与延时，删掉 Goodix 专属的 `avdd`/`vendor-pin` 逻辑 |
+| 下电 | `power_down()`（约 1283 行） | 同上，按厂商顺序回退 |
+| 轮询线程 | `goodix.c` 的 `touch_thread`（约 1460 行附近） | 换成 `synaptics_touch_poll()` |
+| 输入上报 | `drivers/board/input.h` | 确认 `hakios_input_report()` 的签名后再填 `synaptics_touch_poll()` 末尾的 TODO |
+| Kconfig | `drivers/board/Kconfig` | 加 `CONFIG_TOUCH_SYNAPTICS` |
+| 分派 | `drivers/board/drivers.c` 约 55 行 | 仿 `HAKIOS_HAS_TOUCH_GOODIX` 加 `HAKIOS_HAS_TOUCH_SYNAPTICS` |
+| 板级 | `board.dts` 的 `touch {}` | 用本目录的 `board-touch.dtsi`，`clocks/votes` 待 `qupclocks.py` 配厂商 gcc 源生成 |
+
+搬完先只验证：**引擎能初始化、能读到 `0xA5` 标记的 identify 响应**。
+这一步过了再谈报告解析和输入上报，否则调试会混在一起。
