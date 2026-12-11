@@ -58,6 +58,17 @@ UefiMain (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
+  // 最早期盲刷屏：不依赖任何驱动。看到条纹就说明本应用执行了
+  {
+    volatile UINT32 *fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
+    for (UINTN i = 0; i < (1920u * 1080u); i += 4) {
+      fb[i] = ((i / 4) & 1) ? 0x00FF00FFu : 0x0000FFFFu;
+    }
+    for (UINTN i = 0; i < 1920u * 8u; i++) {
+      fb[i] = 0x00FFFFFFu;
+    }
+  }
+
   STATIC CONST UINT64  Candidates[] = { PAYLOAD_BASE, 0x10308070ULL, 0xF0000000ULL, 0xA7700000ULL };
   PAYLOAD_HEADER       *Header = NULL;
   UINT8                *P, *End;
