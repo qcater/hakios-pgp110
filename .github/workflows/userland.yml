@@ -3,6 +3,9 @@ name: build-userland
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   userland:
     runs-on: ubuntu-24.04
@@ -77,6 +80,20 @@ jobs:
           export THEOS=$HOME/theos XNU_CLANG_DIR=/usr/local/bin
           export DARWIN_SDK="$THEOS/sdks/iPhoneOS16.5.sdk"
           IPSW=/tmp/iphone.ipsw OUT="$PWD/darwin26" bash "$GITHUB_WORKSPACE/device/scripts/build-userland.sh"
+
+      - name: 发布到 Release（大文件分片）
+        run: |
+          set -e
+          cd kernel/darwin26
+          tag=userland-$(date +%Y%m%d)
+          split -b 1900M -d system26-prune.apfs system26-prune.apfs.part-
+          ls -lh *.apfs* | head
+          gh release view "$tag" >/dev/null 2>&1 || \
+            gh release create "$tag" --title "userland images $tag" \
+              --notes "iOS 26.5.2 (23F84) 用户态镜像：root26-darwin.apfs + system26-prune.apfs（分片）+ flashboot.apfs"
+          gh release upload "$tag" root26-darwin.apfs flashboot.apfs system26-prune.apfs.part-* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: 上传镜像
         if: always()
