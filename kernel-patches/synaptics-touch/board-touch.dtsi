@@ -1,0 +1,13 @@
+/*
+ * PGP110 的 touch { } 段（放进 devices/pgp110/board.dts 根节点里）。
+ * 参数来源：本机 /sys/firmware/fdt 的 spi@990000 与 synaptics_tcm@0。
+ * clocks / vote-register / votes 需要 tools/qupclocks.py 配合厂商 gcc-sm8450.c 生成，
+ * 这里先留空——没有它们驱动无法点亮 SPI 引擎。
+ */
+touch {
+    serial-engine = <0x00990000>;   // spi@990000, GENI
+    interrupt = <21>;               // synaptics irq-gpio, flags 0x2008
+    reset = <20>;                   // synaptics reset-gpio
+    coordinates = <1080 2412>;      // touchpanel,display-coords
+    // io-supply = "ldoc?";         // vcc_1v8 的 RPMh 名，待从 dtb 的 regulator 节点确认
+};
