@@ -2,6 +2,11 @@ name: build-userland
 
 on:
   workflow_dispatch:
+    inputs:
+      firmware_url:
+        description: "可选的固件包 tar.gz URL（GPU/Wi-Fi 固件，私密托管）"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -73,6 +78,15 @@ jobs:
           curl -fsSL --retry 5 -C - -o /tmp/iphone.ipsw \
             "https://updates.cdn-apple.com/2026SpringFCS/fullrestores/140-25812/09FF5085-9C4C-4DED-ACB2-0B0A07B46705/iPhone17,1_26.5.2_23F84_Restore.ipsw"
           ls -lh /tmp/iphone.ipsw; df -h /
+
+      - name: 放入设备固件（可选）
+        if: ${{ inputs.firmware_url != '' }}
+        run: |
+          set -e
+          curl -fsSL --retry 3 -o /tmp/fw.tgz "${{ inputs.firmware_url }}"
+          mkdir -p kernel/firmware/pgp110
+          tar xzf /tmp/fw.tgz -C kernel/firmware/pgp110
+          find kernel/firmware/pgp110 -type f | head -20
 
       - name: 构建用户态镜像
         run: |
