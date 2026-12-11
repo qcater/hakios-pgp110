@@ -36,3 +36,18 @@ CI `build-userland` 从 iPhone17,1 的 iOS 26.5.2 (23F84) IPSW 构建：
 2,928 个 arm64e Mach-O 已经过 pacstrip。
 
 已知缺口：镜像里没有 GPU/Wi-Fi 固件（构建日志：`NO FIRMWARE in this image (board: pgp110)`）。
+
+## 镜像获取（Release）
+
+`https://github.com/qcater/hakios-pgp110/releases/tag/userland-20261211`
+
+| 资产 | 字节 |
+|---|---|
+| `root26-darwin.apfs` | 4,194,304 |
+| `flashboot.apfs` | 4,194,304 |
+| `system26-prune.apfs.part-00` | 1,992,294,400 |
+| `system26-prune.apfs.part-01` | 1,992,294,400 |
+| `system26-prune.apfs.part-02` | 307,343,360 |
+
+三片拼起来正好 4,291,932,160 字节，与构建日志里的 system 镜像大小一致。
+拼接与校验步骤见 USERLAND.md。
