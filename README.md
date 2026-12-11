@@ -28,14 +28,14 @@ CI `build-userland` 从 iPhone17,1 的 iOS 26.5.2 (23F84) IPSW 构建：
 
 | 文件 | 大小 | sha256 |
 |---|---|---|
-| `root26-darwin.apfs` | 1024 blocks（4 MB 引导卷） | `3899c93646a81a29d24327a2de18e6be19a65496a62c05882430fdce7f357f46` |
-| `system26-prune.apfs` | 1,047,835 blocks（4.0 GiB） | `e24ca5c12617f581f7c3eb15d772e1dfc216576760fe0c3695dade7d404804ac` |
+| `root26-darwin.apfs` | 16,023,552 字节（含 32 个设备固件） | `9903f0e079c62ab05d47b851eb7aa1dc8348f0beed536567561e5e7807e19a02` |
+| `system26-prune.apfs` | 4,291,932,160 字节 | `35fc9e14d3c50e578e312c2a63c657f9e4411e7b1c565ae1d1551814030ae247` |
 | `flashboot.apfs` | 1024 blocks | `2f2a6457ed645ffad1838c8badeb33d2dc2d902e6bc1c70054f22d1f95edb547` |
 
 `system26-prune.apfs` 含 59,530 个文件、571 个 launchd 作业、31 个 launch angels，
 2,928 个 arm64e Mach-O 已经过 pacstrip。
 
-已知缺口：镜像里没有 GPU/Wi-Fi 固件（构建日志：`NO FIRMWARE in this image (board: pgp110)`）。
+固件：根镜像已包含 32 个设备固件（A730 GPU、QCA6490 Wi-Fi、S3910 触摸），来自私有仓库 `qcater/fw-pgp110`。
 
 ## 镜像获取（Release）
 
