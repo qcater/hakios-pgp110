@@ -164,6 +164,38 @@ FindPayload (
   return Found;
 }
 
+/*
+ * What the screen says when there is no console yet: a block of colour in the top-left corner, one per thing
+ * this application got to. The framebuffer is where the bootloader put the picture it was showing
+ * (cont_splash_region of the phone's tree, 0xB8000000: the same place the stripes at the start go), so this
+ * works whether or not the firmware's console does.
+ *
+ *   white stripes (at the start)  this application ran
+ *   red block                     no payload was found
+ *   green block                   the payload was found
+ *   yellow block                  the loader would not load
+ *   cyan block                    the loader is being started
+ */
+STATIC VOID
+Mark (
+  IN UINT32  Colour
+  )
+{
+  volatile UINT32  *Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
+  UINTN             X, Y;
+
+  for (Y = 0; Y < 360; Y++) {
+    for (X = 0; X < 540; X++) {
+      Fb[Y * 1080 + X] = Colour;
+    }
+  }
+}
+
+#define MARK_RED     0x00FF0000u
+#define MARK_GREEN   0x0000FF00u
+#define MARK_YELLOW  0x00FFFF00u
+#define MARK_CYAN    0x0000FFFFu
+
 /* A copy that may overlap: forwards when it does not grow the addresses, backwards when it does. */
 STATIC VOID
 MoveOverlap (
@@ -214,11 +246,13 @@ UefiMain (
 
   Where = FindPayload ();
   if (Where == 0) {
+    Mark (MARK_RED);
     Say (L"XnupBoot: no XNUP payload in any region the firmware calls memory");
     DEBUG ((DEBUG_ERROR, "XnupBoot: no payload found\n"));
     return EFI_NOT_FOUND;
   }
   Header = (PAYLOAD_HEADER *)(UINTN)Where;
+  Mark (MARK_GREEN);
 
   /* (the loader reads the container at one address only: put it there, whichever address the bootloader chose) */
   if (Where != LOADER_PAYLOAD) {
@@ -265,9 +299,11 @@ UefiMain (
       Say (L"XnupBoot: LoadImage %r", Status);
       DEBUG ((DEBUG_ERROR, "XnupBoot: LoadImage %r\n", Status));
       if (EFI_ERROR (Status)) {
+        Mark (MARK_YELLOW);
         FreePool (Buffer);
         return Status;
       }
+      Mark (MARK_CYAN);
       Status = gBS->StartImage (Loaded, NULL, NULL);
       Say (L"XnupBoot: loader returned %r", Status);
       DEBUG ((DEBUG_ERROR, "XnupBoot: loader returned %r\n", Status));
