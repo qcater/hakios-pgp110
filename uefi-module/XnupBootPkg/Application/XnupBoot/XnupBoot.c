@@ -112,7 +112,8 @@ FindPayload (
   )
 {
   EFI_STATUS             Status;
-  UINTN                  Size = 0, MapKey, DescSize, DescVer, Count;
+  UINTN                  Size = 0, MapKey, DescSize, Count;
+  UINT32                 DescVer;
   EFI_MEMORY_DESCRIPTOR  *Map, *D;
   UINT64                 Found = 0;
 
