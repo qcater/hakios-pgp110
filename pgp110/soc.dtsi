@@ -60,6 +60,24 @@
 		                                // N x 0x1000 into the qcom,tcsr-mutex block (0x1f40000 + 3 x 0x1000)
 	};
 
+	// The first PCIe root complex, for a radio on PCIe (feature "wifi-qca6490"): qcom,pcie@1c00000 of the phone's own
+	// tree, and the clocks it runs on out of gcc-sm8450.c (tools/qupclocks.py's way: their halt registers, the one
+	// register the processor votes in, and each one's bit).
+	pcie {
+		parf = <0x01c00000>;            // reg "parf"
+		phy = <0x01c06000>;             // reg "phy"
+		core = <0x60000000>;            // reg "dm_core": the core's registers and the root complex's config space
+		elbi = <0x60000f20>;            // reg "elbi": the link's state
+		iatu = <0x60001000>;            // reg "iatu": address translation
+		conf = <0x60100000>;            // reg "conf": the root port's config space
+		gdsc = <0x7b004>;               // gcc: the PCIe 0 power domain (gdscr of pcie_0_gdsc)
+		clocks = <0x7b020 0x7b028 0x7b030 0x7b034 0x7b01c 0x7b03c>;  // slv_axi, mstr_axi, cfg_ahb, aux, slv_q2a, pipe: halt_reg
+		votes = <0 1 2 3 5 4>;          // ... and their bits in the register below
+		vote-register = <0x62008>;
+		// resets: the core's and the PHY's reset registers in gcc — not in the phone's tree nor in Linux's
+		// gcc-sm8450.c (its resets are indices): TODO, from the vendor's gcc driver.
+	};
+
 	// The SMMU between the SoC's devices and memory, for the part drivers that give a device its addresses
 	// (the speakers' audio path, the cameras, Wi-Fi). The GPU's own is in adreno { }.
 	smmu {

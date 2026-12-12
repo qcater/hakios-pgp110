@@ -7,9 +7,10 @@
 	description = "OnePlus Ace Pro (PGP110)";
 	soc = "sm8475";
 
-	// Nothing yet: a feature is listed once its driver has been seen to work on this board
-	// (Documentation/porting.md goes through them in the order to try).
-	features = <>;
+	// A feature is listed once its driver has been seen to work on this board (Documentation/porting.md goes
+	// through them in the order to try). touch-synaptics is the driver written for this phone's S3910, not yet
+	// seen working: it is started only with boot-arg touchscreen=1, and reads something only with touchscreen=-1.
+	features = "touch-synaptics", "wifi-qca6490";
 
 	// 启动器需要的帧缓冲：取本机 cont_splash_region 基址（0xb8000000）
 	// TODO: 第一次启动后用 loader 打印的 "display W x H at ..." 核对
@@ -21,7 +22,7 @@
 	uefi {
 		fd-base = <0xA7400000>;
 		fd-size = <0x300000>;
-		header-version = <2>;   // 原厂是 v4；HakiOS 打包器目前只支持 0-2
+		header-version = <0>;   // 原厂是 v4；HakiOS 打包器目前只支持 0-2
 	};
 
 
@@ -58,15 +59,40 @@
 		alarm = <0x20a>;
 	};
 
-	// The touch controller's wiring, for a feature "touch-...": its reset and its interrupt are from the tree, and the serial engine it is on;
-	// the engine's clocks and votes, the bus's pins and the supplies are yours to fill in
-	// (arch/arm64/boot/dts/_template/board.dts says where each is).
-	// touch {
-		// serial-engine = <0x00990000>;
-		// interrupt = <21>;
-		// reset = <20>;
-		// coordinates = <1080 2340>;
-	// };
+	// The touch controller: a Synaptics S3910 on serial engine 4 (spi@990000), from the phone's own device tree
+	// (live.dts: spi@990000 and its synaptics_tcm@0).
+	touch {
+		serial-engine = <0x00990000>;           // spi@990000, reg
+		// gcc-sm8450.c: gcc_qupv3_wrap_0_m_ahb_clk, ..._s_ahb_clk, gcc_qupv3_wrap0_s4_clk (halt_reg),
+		// the register they are voted in, and their enable_mask bits (tools/qupclocks.py gcc-sm8450.c 0 4)
+		clocks = <0x27004 0x27008 0x274dc>;
+		vote-register = <0x62008>;
+		votes = <9 8 6 7 14>;
+		bus-pins = <16 17 18 19>;               // qupv3_se4_spi_active: gpio16..19, function qup4
+		interrupt = <21>;                       // synaptics_tcm@0: irq-gpio, active low
+		reset = <20>;                           // ... and reset-gpio, active low
+		// vcc_1v8-supply = pm8450_l4 in the device tree: its 1.8 V rail, by its name in RPMh's command database
+		// (TODO: confirm the name against this phone's cmd-db; the driver says which name it could not find).
+		io-supply = "ldo4";
+		// vdd_2v8-supply = pm8350c_l3: the analog supply. TODO: confirm the name too.
+		analog-supply = "ldoc3";
+		// enable1v8_gpio = GPIO 97: the pin that switches the 1.8 V rail on (the board file calls the pin of a
+		// supply analog-enable; here it gates the I/O rail).
+		analog-enable = <97>;
+		coordinates = <1080 2412>;              // touchpanel,display-coords
+	};
+
+	// The Wi-Fi radio: qcom,cnss-qca6490@b0000000 of the phone's own tree. It is a chip of its own on the first
+	// PCIe root complex (pcie { } of the SoC file), not the WCN6750 of board/wifi.c: feature "wifi-qca6490".
+	wifi {
+		radio-model = <1>;              // 1: a WCN6855 family radio on PCIe
+		pins = <80 81 82>;              // wlan-en, bt-en, sw-ctrl (wlan-en-gpio, qcom,bt-en-gpio, qcom,sw-ctrl-gpio)
+		perst = <94>;                   // perst-gpio of pcie@1c00000
+		wake = <96>;                    // wake-gpio
+		// supplies: the RPMh names of its 1.8 V (pm8350c_l10 in the tree) and 0.9 V (pm8350_l5) rails are not
+		// confirmed yet: until they are, the driver leaves them as the loader has them and says so.
+		// board-data = "bdwlan.bin";   // what its Android loads as board data (not used yet: no firmware is sent)
+	};
 
 	// The microphones' codec, for the feature "mic-wcd938x": its reset pin is from the tree.
 	mic {
