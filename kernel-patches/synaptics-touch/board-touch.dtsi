@@ -1,13 +1,18 @@
 /*
  * PGP110 的 touch { } 段（放进 devices/pgp110/board.dts 根节点里）。
- * 参数来源：本机 /sys/firmware/fdt 的 spi@990000 与 synaptics_tcm@0。
- * clocks / vote-register / votes 需要 tools/qupclocks.py 配合厂商 gcc-sm8450.c 生成，
- * 这里先留空——没有它们驱动无法点亮 SPI 引擎。
+ * 参数来源：本机 /sys/firmware/fdt 的 spi@990000、synaptics_tcm@0，以及 Linux 的 gcc-sm8450.c。
+ * 与 arch/arm64/boot/dts/pgp110/board.dts（HakiOS 内核树）里的同一段保持一致。
  */
 touch {
-    serial-engine = <0x00990000>;   // spi@990000, GENI
-    interrupt = <21>;               // synaptics irq-gpio, flags 0x2008
-    reset = <20>;                   // synaptics reset-gpio
+    serial-engine = <0x00990000>;   // spi@990000, GENI：SE4 / wrapper 0
+    clocks = <0x27004 0x27008 0x274dc>; // gcc_qupv3_wrap_0_m_ahb_clk, _s_ahb_clk, wrap0_s4_clk 的 halt_reg
+    vote-register = <0x62008>;      // 上面五个时钟投票用的寄存器（enable_reg）
+    votes = <9 8 6 7 14>;           // core_2x、core、m-ahb、s-ahb、se 各自的 enable_mask 位号
+    bus-pins = <16 17 18 19>;       // qupv3_se4_spi_active：gpio16..19，功能 qup4（MISO/MOSI/CLK/CS）
+    interrupt = <21>;               // synaptics_tcm@0: irq-gpio，低有效
+    reset = <20>;                   // ... reset-gpio，低有效
+    io-supply = "ldo4";             // 1.8 V：设备树 vcc_1v8-supply = pm8450_l4，RPMh 名待 cmd-db 核对
+    analog-supply = "ldoc3";        // 2.8 V：设备树 vdd_2v8-supply = pm8350c_l3，名字同样待核对
+    analog-enable = <97>;           // enable1v8_gpio：拉高打开 1.8 V 轨
     coordinates = <1080 2412>;      // touchpanel,display-coords
-    // io-supply = "ldoc?";         // vcc_1v8 的 RPMh 名，待从 dtb 的 regulator 节点确认
 };

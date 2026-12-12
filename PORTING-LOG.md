@@ -49,8 +49,8 @@
 | 能力 | 状态 | 原因 |
 |---|---|---|
 | 进桌面 | 不能 | system 镜像 4083 MB，塞不进 64 MB payload；缺 UFS 直读或 USB 推流 |
-| 触摸 | 不能 | 驱动骨架 226 行，未接入 HakiOS、未编译、未上机 |
-| Wi-Fi | 不能 | 主线驱动是 WCN6750 专用，QCA6490 未移植 |
+| 触摸 | 不能（未上机） | 驱动已写完并接入 HakiOS，主机测试通过；协议从官方源码确认；待真机 |
+| Wi-Fi | 不能（未上机） | QCA6490 在 PCIe0 上，与主线的 WCN6750 完全不同路；PCIe 链路驱动已写（6 步阶梯），固件下载/ath11k 未做 |
 | 显示 | 不能 | RM692E5 初始化未接入 HakiOS 显示驱动 |
 
 ## 六、还要做的事（优先级从高到低）
@@ -59,10 +59,23 @@
 2. **修 boot header**：若 v4 必刷、v0/v2 必失败，需要确定哪种头能让 `fastboot boot` 通过。
 3. **显示**：把 RM692E5 的 DSI 初始化接进 HakiOS `display{}` + `display-scan`，先点亮帧缓冲。
 4. **用户态落盘**：UFS 驱动适配（参考 redwood `ufs_native=1`），或打通 loader 的 USB 推流（bench）。
-5. **触摸驱动**：把 `synaptics.c` 接进 HakiOS（geni_spi、GPIO、输入上报、Kconfig），先验证能读到 0xA5 标记。
+5. ~~**触摸驱动**~~：已完成代码部分（2026-12-12）。`drivers/board/synaptics.c` 接入
+   geni_spi / GPIO / RPMh / 输入上报 / Kconfig / drivers.c / boards.py，`workbench/touch_synaptics_test.c`
+   主机 6 个场景通过。**剩下的只有上机**：`touchscreen=-1` 看引脚，`touchscreen=1` 看 identify 是否
+   打印 `part "S3910"`；供电稳压器的 RPMh 名（`ldo4` / `ldoc3`）和时钟偏移仍需真机核对，
+   见 `kernel-patches/synaptics-touch/README.md`。
 6. **GPU**：Adreno 730 属 Adreno 7 系，主线只有 A660；参考 taro-xnu 的 `CONFIG_HAKIOS_ADRENO7`。
-7. **Wi-Fi**：移植 QCA6490，参考 diting 的 `DitingWifiPci.cpp` / `DitingWifiPlatform.cpp`。
+7. **Wi-Fi**：QCA6490 走 PCIe0，不是 WPSS DSP。第一段（PCIe 主机控制器 + 链路训练 + 端点识别）
+   已写进 `drivers/board/qca6490.c`（2026-12-12，`wifi-qca6490`），`pcie_step=N` 逐步走；还缺 CNSS
+   固件下载、SMMU 流、ath11k 的 PCIe 路径，见 `kernel-patches/qca6490-wifi/README.md`。
 8. **音频/电源/相机**：最后阶段。
+
+### 触摸驱动这一项的具体交代
+
+协议（TCM2 的两种帧、SPI 模式 3、报告布局字节码）此前是猜的，这次从 Synaptics 官方
+Linux 驱动源码确认了：写 `{命令, 长度, 载荷}`，读 `{0xA5, 代码, 长度, 载荷, 0x5A}`，
+布局由 `0x25` 命令返回的字节码决定。驱动按这套实现，主机测试覆盖了成帧、校验、
+布局解析、上报与收尾。**没有在真机上跑过一次**，这是当前唯一的缺口。
 
 ## 七、资产位置
 
@@ -71,6 +84,21 @@
 - 厂商固件（私有）：`github.com/qcater/fw-pgp110`
 - 用户态镜像 Release：`userland-20261211`
 - 手机存储：`/sdcard/Download/DSH-Go/`（boot 镜像、固件、日志、脚本）
+
+## 七点五、2026-12-12：找到“卡第一屏”的一个硬错误
+
+`XnupBoot` 原来按固定地址找 XNUP payload，候选里有一个 `0x10308070`。这个地址是按
+“kernel 加载在 0x10008000”推出来的——但**本机 DRAM 从 0x80000000 开始**（真机设备树 `memory` 节点：
+`0x80000000+0x6a000000`、`0xf1400000+0xec00000`、`0x0800000000` 起的三段），`0x10008000` 和
+`0x10308070` **都不在 DRAM 里**。
+
+在 UEFI 阶段读一个不存在的物理地址，ARM 上就是外部中止——没有任何输出，屏幕停在 logo。这和实际现象
+完全一致。
+
+payload 真实位置应当是 `0x80308070`（DRAM 基址 0x80000000 + kernel 偏移 0x8000 + shim 0x70 + 固件 0x300000）。
+
+修复：`XnupBoot` 不再猜地址。先试 `0x80308070`，找不到就**用固件自己的内存描述表**扫一遍
+（16 字节步进，每个常规内存区前 64 MiB），按 XNUP 魔数找。同时把扫描结果打到屏幕和调试日志上。
 
 ## 八、风险
 

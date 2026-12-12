@@ -1,9 +1,20 @@
 /** @file
-  Start the HakiOS loader from the XNUP payload the boot shim placed in RAM.
+  Start the HakiOS loader from the XNUP payload the bootloader left in RAM.
 
-  loader.efi reads the payload at PAYLOAD_BASE (0xF0000000, see
-  arch/arm64/boot/src/conventions.h). This application parses the same
-  container, finds the entry named "loader.efi", and starts it.
+  Why this file does not look at a fixed address: the payload sits inside the boot.img's kernel blob,
+  right after the 3 MiB firmware volume (BootShim at +0, the volume at +0x70, the payload at
+  +0x300070). Where the boot.img's kernel lands is the bootloader's choice, and it is not the
+  address the v0/v2 header names (0x10008000): this phone's DRAM begins at 0x80000000, so the
+  kernel lands at 0x80008000 and the payload at 0x80308070. Reading 0x10308070 -- which an earlier
+  version of this file did -- is a read of an address outside DRAM: on this SoC that is an
+  external abort, and the phone stops with nothing on the screen.
+
+  So the payload is found by its magic, in memory that is really there: the fast path first
+  (0x80308070, where the bootloader puts the kernel on a Qualcomm phone), then a scan of every
+  region the firmware's own memory map calls conventional, at 16 bytes a step (the payload is 16-byte
+  aligned), for the first 64 MiB of each -- the kernel blob lands at the start of DRAM.
+
+  The stripes written to 0xB8000000 first are the oldest question of all: did this application run?
 **/
 #include <Uefi.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -20,7 +31,7 @@ Say (
   )
 {
   VA_LIST  Args;
-  CHAR16   Line[160];
+  CHAR16   Line[200];
 
   VA_START (Args, Fmt);
   UnicodeVSPrint (Line, sizeof (Line), Fmt, Args);
@@ -31,9 +42,11 @@ Say (
   }
 }
 
-#define PAYLOAD_BASE     0xF0000000ULL
 #define PAYLOAD_MAGIC    0x50554E58u   /* "XNUP" */
 #define PAYLOAD_MAX      0x04000000u
+#define PAYLOAD_LIKELY   0x80308070ULL /* DRAM base 0x80000000 + kernel at 0x8000 + shim 0x70 + volume 0x300000 */
+#define SCAN_STEP        16u           /* the payload is 16-byte aligned */
+#define SCAN_MOST        (64u * 1024u * 1024u)
 
 typedef struct { UINT32 Magic; UINT32 Size; } PAYLOAD_HEADER;
 typedef struct { CHAR8 Name[16]; UINT32 Size; UINT32 Reserved; } PAYLOAD_ENTRY;
@@ -51,6 +64,98 @@ NameIs (
   return (BOOLEAN)(A == B && CompareMem (Name, Want, A) == 0);
 }
 
+/* A payload header that can be believed: the magic, and a size the entries could fit in. */
+STATIC BOOLEAN
+LooksLikePayload (
+  IN UINT64  Address
+  )
+{
+  PAYLOAD_HEADER  *Header = (PAYLOAD_HEADER *)(UINTN)Address;
+
+  if (Header->Magic != PAYLOAD_MAGIC) {
+    return FALSE;
+  }
+  if (Header->Size == 0 || Header->Size > PAYLOAD_MAX - sizeof (*Header)) {
+    return FALSE;
+  }
+  /* (its first entry names a file: sixteen bytes of text, and a size that fits) */
+  {
+    PAYLOAD_ENTRY  *Entry = (PAYLOAD_ENTRY *)(Header + 1);
+    UINTN           I, Text = 0;
+
+    for (I = 0; I < 16 && Entry->Name[I] != 0; I++) {
+      CHAR8 C = Entry->Name[I];
+
+      if (C < 0x20 || C > 0x7e) {
+        return FALSE;
+      }
+      Text++;
+    }
+    if (Text == 0 || Text > 15 || Entry->Size == 0 || Entry->Size > Header->Size) {
+      return FALSE;
+    }
+  }
+  return TRUE;
+}
+
+/* The payload by its magic, in memory that is there: the likely address, then the conventional regions. */
+STATIC UINT64
+FindPayload (
+  VOID
+  )
+{
+  EFI_STATUS             Status;
+  UINTN                  Size = 0, MapKey, DescSize, DescVer, Count;
+  EFI_MEMORY_DESCRIPTOR  *Map, *D;
+  UINT64                 Found = 0;
+
+  if (LooksLikePayload (PAYLOAD_LIKELY)) {
+    Say (L"XnupBoot: payload at %lx", PAYLOAD_LIKELY);
+    return PAYLOAD_LIKELY;
+  }
+
+  gBS->GetMemoryMap (&Size, NULL, &MapKey, &DescSize, &DescVer);
+  Size += 4 * DescSize;
+  Map   = AllocatePool (Size);
+  if (Map == NULL) {
+    return 0;
+  }
+  Status = gBS->GetMemoryMap (&Size, Map, &MapKey, &DescSize, &DescVer);
+  if (EFI_ERROR (Status)) {
+    FreePool (Map);
+    return 0;
+  }
+
+  Count = Size / DescSize;
+  for (D = Map; D < Map + Count && Found == 0; D = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)D + DescSize)) {
+    UINT64 Start, Length, Ends, At;
+
+    /* only memory this firmware says is ordinary RAM: anything else may not be there at all */
+    if (D->Type != EfiConventionalMemory && D->Type != EfiLoaderData &&
+        D->Type != EfiBootServicesData && D->Type != EfiBootServicesCode) {
+      continue;
+    }
+    if (D->NumberOfPages < (SCAN_MOST / EFI_PAGE_SIZE)) {
+      continue;       /* (the kernel blob lands in a region of tens of megabytes) */
+    }
+    Start  = D->PhysicalStart;
+    Length = D->NumberOfPages * EFI_PAGE_SIZE;
+    Ends   = Start + (Length < SCAN_MOST ? Length : SCAN_MOST);
+    for (At = (Start + SCAN_STEP - 1) & ~(UINT64)(SCAN_STEP - 1); At + sizeof (PAYLOAD_HEADER) < Ends; At += SCAN_STEP) {
+      if (LooksLikePayload (At)) {
+        Found = At;
+        break;
+      }
+    }
+    if (Found != 0) {
+      Say (L"XnupBoot: payload at %lx, found in %lx+%lx", Found, Start, Length);
+      DEBUG ((DEBUG_ERROR, "XnupBoot: payload at %lx in %lx+%lx\n", Found, Start, Length));
+    }
+  }
+  FreePool (Map);
+  return Found;
+}
+
 EFI_STATUS
 EFIAPI
 UefiMain (
@@ -58,41 +163,33 @@ UefiMain (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  // 最早期盲刷屏：不依赖任何驱动。看到条纹就说明本应用执行了
+  UINT64          Where;
+  PAYLOAD_HEADER  *Header;
+  UINT8           *P, *End;
+  CHAR8            Name[17];
+
+  /* 最早期盲刷屏：不依赖任何驱动。看到条纹就说明本应用执行了 */
   {
-    volatile UINT32 *fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
-    for (UINTN i = 0; i < (1920u * 1080u); i += 4) {
-      fb[i] = ((i / 4) & 1) ? 0x00FF00FFu : 0x0000FFFFu;
+    volatile UINT32  *Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
+    UINTN             I;
+
+    for (I = 0; I < (1920u * 1080u); I += 4) {
+      Fb[I] = ((I / 4) & 1) ? 0x00FF00FFu : 0x0000FFFFu;
     }
-    for (UINTN i = 0; i < 1920u * 8u; i++) {
-      fb[i] = 0x00FFFFFFu;
+    for (I = 0; I < 1920u * 8u; I++) {
+      Fb[I] = 0x00FFFFFFu;
     }
   }
 
-  STATIC CONST UINT64  Candidates[] = { PAYLOAD_BASE, 0x10308070ULL, 0xF0000000ULL, 0xA7700000ULL };
-  PAYLOAD_HEADER       *Header = NULL;
-  UINT8                *P, *End;
-  CHAR8                 Name[17];
-  UINTN                 I;
+  Say (L"XnupBoot: running; looking for the payload");
 
-  // 不同固件把 payload 放在不同地址：逐个看，取魔数对得上的那个
-  for (I = 0; I < ARRAY_SIZE (Candidates); I++) {
-    PAYLOAD_HEADER  *H = (PAYLOAD_HEADER *)(UINTN)Candidates[I];
-    Say (L"XnupBoot: magic %08x at %lx", (UINT32)H->Magic, Candidates[I]);
-    DEBUG ((DEBUG_ERROR, "XnupBoot: magic %08x at %lx\n", H->Magic, Candidates[I]));
-    if (H->Magic == PAYLOAD_MAGIC) {
-      Header = H;
-      break;
-    }
-  }
-  if (Header == NULL) {
-    Say (L"XnupBoot: no XNUP payload found");
-    DEBUG ((DEBUG_ERROR, "XnupBoot: no XNUP payload found\n"));
+  Where = FindPayload ();
+  if (Where == 0) {
+    Say (L"XnupBoot: no XNUP payload in any region the firmware calls memory");
+    DEBUG ((DEBUG_ERROR, "XnupBoot: no payload found\n"));
     return EFI_NOT_FOUND;
   }
-  if (Header->Size > PAYLOAD_MAX - sizeof (*Header)) {
-    return EFI_INVALID_PARAMETER;
-  }
+  Header = (PAYLOAD_HEADER *)(UINTN)Where;
 
   P   = (UINT8 *)(Header + 1);
   End = P + Header->Size;
@@ -104,10 +201,12 @@ UefiMain (
       break;
     }
     if ((UINT64)Entry->Size > (UINT64)(End - Data)) {
+      Say (L"XnupBoot: an entry runs past the payload");
       return EFI_INVALID_PARAMETER;
     }
     CopyMem (Name, Entry->Name, 16);
     Name[16] = 0;
+    Say (L"XnupBoot: entry '%a' size %x", Name, Entry->Size);
     DEBUG ((DEBUG_ERROR, "XnupBoot: entry '%a' size %x\n", Name, Entry->Size));
     if (NameIs (Entry->Name, "loader.efi")) {
       VOID        *Buffer;
@@ -120,12 +219,14 @@ UefiMain (
       }
       CopyMem (Buffer, Data, Entry->Size);
       Status = gBS->LoadImage (FALSE, ImageHandle, NULL, Buffer, Entry->Size, &Loaded);
+      Say (L"XnupBoot: LoadImage %r", Status);
       DEBUG ((DEBUG_ERROR, "XnupBoot: LoadImage %r\n", Status));
       if (EFI_ERROR (Status)) {
         FreePool (Buffer);
         return Status;
       }
       Status = gBS->StartImage (Loaded, NULL, NULL);
+      Say (L"XnupBoot: loader returned %r", Status);
       DEBUG ((DEBUG_ERROR, "XnupBoot: loader returned %r\n", Status));
       return Status;
     }
@@ -133,6 +234,7 @@ UefiMain (
     P += (16 - ((UINTN)P % 16)) % 16;
   }
 
+  Say (L"XnupBoot: the payload carries no loader.efi");
   DEBUG ((DEBUG_ERROR, "XnupBoot: no loader.efi entry\n"));
   return EFI_NOT_FOUND;
 }
