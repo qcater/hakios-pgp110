@@ -42,6 +42,13 @@ Say (
   }
 }
 
+/*
+ * Where the loader (arch/arm64/boot/src/payload.c) reads the container: it is built with this address
+ * (-DPAYLOAD_BASE=), so whatever the bootloader's own address was, the container is put there before the
+ * loader is started. 0x80308070 is DRAM 0x80000000 + kernel 0x8000 + shim 0x70 + volume 0x300000.
+ */
+#define LOADER_PAYLOAD  0x80308070ULL
+
 #define PAYLOAD_MAGIC    0x50554E58u   /* "XNUP" */
 #define PAYLOAD_MAX      0x04000000u
 #define PAYLOAD_LIKELY   0x80308070ULL /* DRAM base 0x80000000 + kernel at 0x8000 + shim 0x70 + volume 0x300000 */
@@ -156,6 +163,27 @@ FindPayload (
   return Found;
 }
 
+/* A copy that may overlap: forwards when it does not grow the addresses, backwards when it does. */
+STATIC VOID
+MoveOverlap (
+  IN UINT8        *Dst,
+  IN CONST UINT8  *Src,
+  IN UINTN         Length
+  )
+{
+  UINTN  I;
+
+  if (Dst < Src || Dst >= Src + Length) {
+    for (I = 0; I < Length; I++) {
+      Dst[I] = Src[I];
+    }
+  } else {
+    for (I = Length; I > 0; I--) {
+      Dst[I - 1] = Src[I - 1];
+    }
+  }
+}
+
 EFI_STATUS
 EFIAPI
 UefiMain (
@@ -190,6 +218,20 @@ UefiMain (
     return EFI_NOT_FOUND;
   }
   Header = (PAYLOAD_HEADER *)(UINTN)Where;
+
+  /* (the loader reads the container at one address only: put it there, whichever address the bootloader chose) */
+  if (Where != LOADER_PAYLOAD) {
+    UINTN  Total = sizeof (PAYLOAD_HEADER) + Header->Size;
+
+    MoveOverlap ((UINT8 *)(UINTN)LOADER_PAYLOAD, (CONST UINT8 *)(UINTN)Where, Total);
+    Say (L"XnupBoot: payload moved from %lx to %lx", Where, LOADER_PAYLOAD);
+    Where  = LOADER_PAYLOAD;
+    Header = (PAYLOAD_HEADER *)(UINTN)Where;
+    if (Header->Magic != PAYLOAD_MAGIC) {
+      Say (L"XnupBoot: the move did not take");
+      return EFI_DEVICE_ERROR;
+    }
+  }
 
   P   = (UINT8 *)(Header + 1);
   End = P + Header->Size;
