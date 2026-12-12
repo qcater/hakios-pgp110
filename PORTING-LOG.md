@@ -100,6 +100,18 @@ payload 真实位置应当是 `0x80308070`（DRAM 基址 0x80000000 + kernel 偏
 修复：`XnupBoot` 不再猜地址。先试 `0x80308070`，找不到就**用固件自己的内存描述表**扫一遍
 （16 字节步进，每个常规内存区前 64 MiB），按 XNUP 魔数找。同时把扫描结果打到屏幕和调试日志上。
 
+## 七点六、进桌面这条路：不需要 UFS
+
+HakiOS 自己的记录（`Documentation/darwin26-boot.md`：renoix 的 "RAM-only builds"）写得很清楚：
+4.27 GB 的系统镜像是**通过 USB 推进内存**的（loader 的 `oem ramdisk` / `append` / `patch` 命令，
+"No storage commands were used"）。所以：
+
+- 我们的固件里**没有 UFS 驱动**（uefi-mondrian 的 pgp110Pkg / mondrianPkg 的 DSC 里都没有，只有三星的 UfsDxe）
+  这件事，对第一次进桌面**不是拦路虎**
+- 需要的是：固件跑起来 → loader 起来 → 主机用 fastboot 的 oem 命令把 4.27 GB 推进内存
+
+这也意味着我先前"UFS 是进桌面前提"的判断是错的，写在这里免得再走回头路。
+
 ## 八、风险
 
 - 刷机有变砖风险；软砖可用「切槽」或 MSM 工具恢复，硬砖需要售后。
