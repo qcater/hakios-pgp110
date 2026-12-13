@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
-        with: { path: device, persist-credentials: false }
+        with: { path: device, ref: 66953dba524b0823f325f7bfe5a6fb3361ea43b3, persist-credentials: false }
 
       - name: 腾磁盘
         run: |
@@ -92,7 +92,7 @@ jobs:
           split -b 1900M -d system26-prune.apfs system26-prune.apfs.part-
           sha256sum root26-darwin.apfs flashboot.apfs system26-prune.apfs system26-prune.apfs.part-* > SHA256SUMS
           cat SHA256SUMS
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "PGP110 · iOS 26.5.2 (23F84) · $tag" --notes "实验用户态，未验证真机启动。未加入私有设备固件。下载两个小卷、全部系统分片和 SHA256SUMS，使用同一版本。" root26-darwin.apfs flashboot.apfs system26-prune.apfs.part-* SHA256SUMS
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "PGP110 · iOS 26.5.2 (23F84) · $tag" --notes "设备包 66953db，实验用户态，未验证真机启动。未加入私有设备固件。下载两个小卷、全部系统分片和 SHA256SUMS，使用同一版本。" root26-darwin.apfs flashboot.apfs system26-prune.apfs.part-* SHA256SUMS
           gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
